@@ -1,0 +1,13 @@
+{
+  "names": {
+    "id.museum.example": {
+      "ark": "12345",
+      "languages": ["en", "nl"],
+      "find": [
+        {
+          "list": "objects"
+        }
+      ]
+    }
+  }
+}
