@@ -164,6 +164,17 @@ A list with a mistake is refused with 422 and the reason, and the one that was t
 empty one. In a list marked `permanent`, a code that was public may be withdrawn and may not
 disappear.
 
+## As a container
+
+`ghcr.io/p-322/resolver` is the same program. Its folder is `/data`:
+
+```bash
+docker run --read-only -v ./example:/data -e RESOLVER_LISTEN=0.0.0.0:8080 -p 127.0.0.1:8080:8080 ghcr.io/p-322/resolver:main
+```
+
+It runs as user 1000. When lists are sent in, that user must be able to write to `received/` in the
+folder.
+
 ## Changing it
 
 ```bash
