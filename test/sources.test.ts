@@ -97,6 +97,34 @@ suite("Where a name looks", () => {
     assert.equal((await get(OBJECTS, "/ark:/12345/bad1")).status, 503);
   });
 
+  test("the log says which code could not be looked up and why, and nothing about who asked", async (context) => {
+    const { get, files, lines } = await museum(context);
+    await get(OBJECTS, `/ark:/12345/${LAMP}`);
+    files.fail(500);
+    await get(OBJECTS, "/ark:/12345/zz00?name=Piet", {
+      "user-agent": "a-recognisable-browser",
+      "x-forwarded-for": "203.0.113.9",
+      "cf-connecting-ip": "203.0.113.9",
+      referer: "https://mail.example/inbox",
+    });
+    assert.equal(lines.length, 1);
+    const [written = "{}"] = lines;
+    const line = JSON.parse(written) as Record<string, unknown>;
+    assert.equal(line.severity, "error");
+    assert.equal(line.name, OBJECTS);
+    assert.equal(line.code, "ark:/12345/zz00");
+    assert.equal(line.status, 503);
+    assert.match(String(line.why), /zz0\.json.*500/u);
+    for (const trace of [
+      "Piet",
+      "recognisable",
+      "203.0.113.9",
+      "mail.example",
+    ]) {
+      assert.ok(!written.includes(trace), trace);
+    }
+  });
+
   test("a code cannot lead the resolver to another file, or the visitor to another site", async (context) => {
     const { get, files } = await museum(context);
     for (const code of [

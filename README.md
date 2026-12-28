@@ -137,8 +137,9 @@ What a visitor writes behind the `?` goes along to the address.
 | was withdrawn                     | 410    |
 | cannot be looked up at the moment | 503    |
 
-`/_health` answers `ok`. Search engines are kept out. The log has the name, the code and the status
-of every answer, and nothing about the visitor.
+`/_health` answers `ok`. Search engines are kept out. The log has only
+what goes wrong: a code that could not be looked up, a list that was refused, a mistake in the program.
+An ordinary visit is not in it, and nothing about a visitor ever is.
 
 ## Lists from another program
 

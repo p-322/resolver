@@ -182,6 +182,28 @@ suite("A list that is refused", () => {
     assert.equal((await get(NAME, "/b")).status, 302);
   });
 
+  test("the log says which list was refused and why, and never has the key", async (context) => {
+    const { send, lines } = await begin(context);
+    await send("sent", list([to("a"), to("b")]));
+    assert.deepEqual(lines, []);
+    await send("sent", list([to("a")]));
+    await send("sent", list([to("a"), to("b")]), "a-wrong-key");
+    const said = lines.map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    assert.deepEqual(
+      said.map((one) => [one.severity, one.list, one.status]),
+      [
+        ["warn", "/lists/sent", 422],
+        ["warn", "/lists/sent", 401],
+      ],
+    );
+    assert.match(String(said[0]?.why), /\bb\b/u);
+    for (const key of [KEY, "a-wrong-key"]) {
+      assert.ok(!lines.join("\n").includes(key));
+    }
+  });
+
   test("a permanent code may be withdrawn, and one that was only registered may go", async (context) => {
     const { get, send } = await begin(context);
     await send("sent", list([to("a"), { code: "soon", state: "registered" }]));

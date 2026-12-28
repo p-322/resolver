@@ -113,26 +113,19 @@ suite("Everything else", () => {
     }
   });
 
-  test("the log says what was asked and answered, and nothing about who asked", async (context) => {
+  test("a visitor who gets an ordinary answer leaves nothing in the log", async (context) => {
     const { get, lines } = await begin(context);
-    await get(NAME, "/live?name=Piet", {
-      "user-agent": "a-recognisable-browser",
-      "x-forwarded-for": "203.0.113.9",
-      "cf-connecting-ip": "203.0.113.9",
-      referer: "https://mail.example/inbox",
-    });
-    const line = JSON.parse(lines.at(-1) ?? "{}") as Record<string, unknown>;
-    assert.equal(line.name, NAME);
-    assert.equal(line.code, "live");
-    assert.equal(line.status, 302);
-    for (const trace of [
-      "Piet",
-      "recognisable",
-      "203.0.113.9",
-      "127.0.0.1",
-      "mail.example",
+    for (const path of [
+      "/live",
+      "/live?info",
+      "/soon",
+      "/gone",
+      "/none",
+      "/",
     ]) {
-      assert.ok(!lines.join("\n").includes(trace), trace);
+      await get(NAME, path);
     }
+    await get("other.example", "/live");
+    assert.deepEqual(lines, []);
   });
 });

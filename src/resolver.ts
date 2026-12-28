@@ -84,10 +84,13 @@ function withWords(
   return url.href;
 }
 
-/** The answer to one visitor, and which code it was about. */
-type Visit = (
-  request: IncomingMessage,
-) => Promise<{ name: string | null; code: string; answer: Answer }>;
+/** The answer to one visitor, which code it was about, and why it could not be looked up. */
+type Visit = (request: IncomingMessage) => Promise<{
+  name: string | null;
+  code: string;
+  answer: Answer;
+  why?: string;
+}>;
 
 function visits(settings: Settings, lists: Lists): Visit {
   const names = new Map(Object.entries(settings.names));
@@ -200,7 +203,7 @@ function visits(settings: Settings, lists: Lists): Visit {
       if (!(error instanceof Unreachable)) throw error;
       const answer = show(503, "unreachable", written);
       answer.headers["retry-after"] = "60";
-      return done(written, answer);
+      return { ...done(written, answer), why: error.message };
     }
     if (found === null) return done(written, show(404, "unknown", written));
 
@@ -347,7 +350,7 @@ export async function startResolver(options: {
   listen: Listen;
   /** A second entrance, for lists. It must not be reachable from the internet. */
   receive?: Listen;
-  /** Gets one line per answer. */
+  /** Gets a line for what goes wrong. An ordinary visit leaves none. */
   log?: (line: string) => void;
 }): Promise<Resolver> {
   const file = join(options.folder, "resolver.json");
@@ -379,9 +382,15 @@ export async function startResolver(options: {
 
   const visitors = await listen((request, response) => {
     visit(request).then(
-      ({ name, code, answer }) => {
-        if (request.url !== "/robots.txt" && request.url !== "/_health") {
-          log({ name, code: code.slice(0, 200), status: answer.status });
+      ({ name, code, answer, why }) => {
+        if (why !== undefined) {
+          log({
+            severity: "error",
+            name,
+            code: code.slice(0, 200),
+            status: answer.status,
+            why,
+          });
         }
         answer.headers["x-robots-tag"] = "noindex, nofollow, noarchive";
         answer.headers.vary = "Accept, Accept-Language, User-Agent";
@@ -399,11 +408,13 @@ export async function startResolver(options: {
       : await listen((request, response) => {
           receiving(request, settings, lists).then(
             (answer) => {
-              if (request.method === "PUT") {
+              if (answer.status !== 200) {
+                // The sender is told, and it is the sender that has something to do.
                 log({
-                  received: request.url,
+                  severity: "warn",
+                  list: request.url,
                   status: answer.status,
-                  ...(answer.status === 200 ? {} : { why: answer.body.trim() }),
+                  why: answer.body.trim(),
                 });
               }
               send(request, response, answer);
