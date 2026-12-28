@@ -160,7 +160,7 @@ suite("A list from a spreadsheet", () => {
     });
     assert.equal(
       (await get("id.example", "/lamp")).to,
-      "https://museum.example/lamp?a=1%2C2",
+      "https://museum.example/lamp?a=1,2",
     );
     assert.equal(
       (await get("id.example", "/lamp/nl")).to,
@@ -168,6 +168,12 @@ suite("A list from a spreadsheet", () => {
     );
   });
 });
+
+/** So that one that should not have started does not keep the tests waiting. */
+async function startAndStop(folder: string): Promise<void> {
+  const resolver = await startResolver({ folder, listen: LOCAL });
+  await resolver.close();
+}
 
 suite("Wrong settings", () => {
   test("it does not start, and says what is wrong and where", async (context) => {
@@ -247,11 +253,7 @@ suite("Wrong settings", () => {
     ];
     for (const [what, settings, lists, says] of cases) {
       const folder = await folderWith(context, settings, lists);
-      await assert.rejects(
-        startResolver({ folder, listen: LOCAL }),
-        says,
-        what,
-      );
+      await assert.rejects(startAndStop(folder), says, what);
     }
   });
 
@@ -261,7 +263,7 @@ suite("Wrong settings", () => {
       receive: { papers: { keySha256: "0".repeat(64) } },
     };
     const folder = await folderWith(context, settings);
-    await assert.rejects(startResolver({ folder, listen: LOCAL }), /receive/u);
+    await assert.rejects(startAndStop(folder), /receive/u);
     const closed = await start(
       context,
       { names: settings.names },
