@@ -14,7 +14,7 @@ export interface Name {
   find: Source[];
   /** The languages this name has addresses and pages in; the first when a visitor asks for none. */
   languages: string[];
-  /** The number of this name's ARKs. */
+  /** The number of this name's ARKs. With it, hyphens in a code have no meaning. */
   ark?: string;
   /** Answer only codes written as an ARK. */
   arkOnly?: boolean;

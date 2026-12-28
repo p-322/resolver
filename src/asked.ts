@@ -1,5 +1,6 @@
 // What a visitor asks for: which codes an address may mean, and what the browser prefers.
 import type { IncomingHttpHeaders } from "node:http";
+import { arkKey, keyFor } from "./spelling.ts";
 import type { Entry, Name } from "./types.ts";
 
 /** One way to read the address: a code, and the language behind it if that was one. */
@@ -17,11 +18,21 @@ export interface Asked {
 
 const NOT_A_CODE: Asked = { written: "", readings: [] };
 
+/** Is this the number of the name's ARKs? Neither hyphens nor capitals count in it. */
+const isNumberOf = (name: Name, number: string): boolean =>
+  name.ark !== undefined &&
+  arkKey(number).toLowerCase() === arkKey(name.ark).toLowerCase();
+
 /** Read the path of an address under a name. */
 export function readPath(path: string, name: Name): Asked {
+  const hasArks = name.ark !== undefined;
+  const key = keyFor(hasArks);
   let whole: string;
   try {
-    whole = decodeURIComponent(path).replace(/^\/+|\/+$/gu, "");
+    whole = decodeURIComponent(path);
+    // An ARK copied from a text may have the end of a line in it.
+    if (hasArks) whole = whole.replace(/[\t\r\n]+/gu, "");
+    whole = whole.replace(/^\/+|\/+$/gu, "");
   } catch {
     return NOT_A_CODE;
   }
@@ -31,23 +42,25 @@ export function readPath(path: string, name: Name): Asked {
     code === "" ||
     /\p{Cc}/u.test(code) ||
     code.split("/").some((part) => part === "." || part === "..") ||
-    (ark === null ? name.arkOnly === true : ark[1] !== name.ark)
+    (ark === null ? name.arkOnly === true : !isNumberOf(name, ark[1] ?? ""))
   ) {
     return { written: whole, readings: [] };
   }
   const readings: Reading[] = [];
   const add = (one: string, language: string | null): void => {
     readings.push({ code: one, language });
+    const [start = "", ...rest] = one.split("/");
     if (
       name.slashesFor !== undefined &&
-      one.startsWith(`${name.slashesFor}/`)
+      rest.length > 0 &&
+      key(start) === key(name.slashesFor)
     ) {
       readings.push({ code: one.replaceAll("/", ":"), language });
     }
   };
   add(code, null);
   const last = /^(.+?)\/+([^/]+)$/u.exec(code);
-  const language = last?.[2]?.toLowerCase() ?? "";
+  const language = key(last?.[2]?.toLowerCase() ?? "");
   if (last?.[1] !== undefined && name.languages.includes(language)) {
     add(last[1], language);
   }

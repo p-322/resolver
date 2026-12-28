@@ -57,6 +57,10 @@ The answer is a 302 to `https://museum.example/collection/lamp-1`. Put it behind
 tunnel that has your name and its certificate, and you are done. Settings and lists are read when it
 starts: after a change you start it again.
 
+`ark:/12345/lamp1` and `ark:/12345/la-mp-1` lead to the same lamp: in an ARK
+[a hyphen has no meaning](https://datatracker.ietf.org/doc/html/draft-kunze-ark-44#section-3.1). It
+is there for the reader, or was left behind where a line was broken.
+
 ## Where a name looks
 
 `find` holds one or more of these. The first one that knows the code gives the address.
@@ -72,12 +76,30 @@ next place: that would be the wrong one.
 
 The other settings of a name:
 
-| setting      | what it means                                                                      |
-| ------------ | ---------------------------------------------------------------------------------- |
-| `languages`  | the languages it has addresses in; the first is used when a visitor asks for none  |
-| `ark`        | the number of its ARKs. `ark:/12345/code` and `ark:12345/code` are both understood |
-| `arkOnly`    | `true`: anything that is not an ARK is unknown                                     |
-| `slashesFor` | with `"abc"`, a code `abc:paper:1` may also be written as `abc/paper/1`            |
+| setting      | what it means                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `languages`  | the languages it has addresses in; the first is used when a visitor asks for none                                                   |
+| `ark`        | the number of its ARKs. `ark:/12345/code` and `ark:12345/code` are both understood. Hyphens in its codes have no meaning: see below |
+| `arkOnly`    | `true`: anything that is not an ARK is unknown                                                                                      |
+| `slashesFor` | with `"abc"`, a code `abc:paper:1` may also be written as `abc/paper/1`                                                             |
+
+### Hyphens
+
+Under a name with `ark`, hyphens in a code do not count, whether or not `ark:` is written before it.
+Nor do spaces, line ends and the dashes that a word processor makes of a hyphen. In the number of the
+ARK capitals do not count either; in the code they do. Consequences:
+
+- A list with both `lamp-1` and `lamp1` is refused, because that is one ARK.
+- `files` are named by the first characters without hyphens: `a-b12cd` is in `ab1.json`. The codes in
+  them may have hyphens. If one ARK is in a file twice, with two addresses, it answers 503.
+- A `rule` passes the code on as the visitor wrote it, with the hyphens. The site behind it has to know
+  that they have no meaning.
+
+Under a name without `ark` a code is exactly what it is: `summer-sale` and `summersale` are two short
+links.
+
+Of [what makes two ARKs the same](https://datatracker.ietf.org/doc/html/draft-kunze-ark-44#section-3.2),
+one thing is not done yet: a full stop at the end, and two slashes or full stops in a row, still count.
 
 ## A list
 
@@ -163,7 +185,7 @@ be sent.
 
 A list with a mistake is refused with 422 and the reason, and the one that was there stays. So is an
 empty one. In a list marked `permanent`, a code that was public may be withdrawn and may not
-disappear.
+disappear. Under a name with `ark` it may be written with other hyphens.
 
 ## As a container
 

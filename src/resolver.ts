@@ -95,12 +95,18 @@ type Visit = (request: IncomingMessage) => Promise<{
 function visits(settings: Settings, lists: Lists): Visit {
   const names = new Map(Object.entries(settings.names));
   const files = new Map<string, Files>();
-  for (const { find } of names.values()) {
+  /** Names may share files, and read the codes in them each in its own way. */
+  const filesKey = (
+    source: { files: string; characters: number },
+    ark: boolean,
+  ): string => `${source.files} ${String(source.characters)} ${String(ark)}`;
+  for (const { find, ark } of names.values()) {
+    const hasArks = ark !== undefined;
     for (const source of find) {
       if ("files" in source) {
         files.set(
-          `${source.files} ${String(source.characters)}`,
-          openFiles(source.files, source.characters),
+          filesKey(source, hasArks),
+          openFiles(source.files, source.characters, hasArks),
         );
       }
     }
@@ -115,6 +121,7 @@ function visits(settings: Settings, lists: Lists): Visit {
     | { rule: string; code: string }
     | null
   > => {
+    const hasArks = name.ark !== undefined;
     for (const source of name.find) {
       if ("rule" in source) {
         const code = readings[0]?.code;
@@ -123,11 +130,11 @@ function visits(settings: Settings, lists: Lists): Visit {
       }
       for (const { code, language } of readings) {
         if ("list" in source) {
-          const entry = lists.find(source.list, code);
+          const entry = lists.find(source.list, code, hasArks);
           if (entry !== undefined) return { entry, language };
         } else {
           const address = await files
-            .get(`${source.files} ${String(source.characters)}`)
+            .get(filesKey(source, hasArks))
             ?.find(code);
           if (address !== undefined) {
             return { entry: { code, to: [{ address }] }, language };

@@ -1,5 +1,6 @@
 // Is it what it should be? Settings and lists are written by hand or by another program, so every
 // field is looked at, and what is wrong is said with where it is.
+import { keyFor } from "./spelling.ts";
 import type { Entry, List, Settings } from "./types.ts";
 
 /** Something is wrong with what was given, in words for the one who gave it. */
@@ -241,8 +242,8 @@ function checkEntry(value: unknown, position: number): Entry {
   return entry as unknown as Entry;
 }
 
-/** A list, or what is wrong with it. */
-export function checkList(value: unknown): List {
+/** A list, or what is wrong with it. With ARKs in it, hyphens do not make another code. */
+export function checkList(value: unknown, ark: boolean): List {
   const list = fields(value, "the list", ["permanent", "entries"]);
   if (list.permanent !== undefined && typeof list.permanent !== "boolean") {
     throw new Wrong("the list: permanent must be true or false");
@@ -250,29 +251,45 @@ export function checkList(value: unknown): List {
   if (!Array.isArray(list.entries)) {
     throw new Wrong("the list has no entries");
   }
-  const seen = new Set<string>();
+  const key = keyFor(ark);
+  const seen = new Map<string, string>();
   for (const [i, given] of (list.entries as unknown[]).entries()) {
     const { code } = checkEntry(given, i + 1);
-    if (seen.has(code)) throw new Wrong(`the code ${code} occurs twice`);
-    seen.add(code);
+    const known = key(code);
+    if (known === "") {
+      throw new Wrong(`the code ${code} is nothing but hyphens`);
+    }
+    const before = seen.get(known);
+    if (before === code) throw new Wrong(`the code ${code} occurs twice`);
+    if (before !== undefined) {
+      throw new Wrong(
+        `the code ${code} is the same ARK as ${before}: hyphens have no meaning in it`,
+      );
+    }
+    seen.set(known, code);
   }
   return list as unknown as List;
 }
 
 /** May this list, sent in, take the place of the one that is there? */
-export function checkReplaces(next: List, there: List | null): void {
+export function checkReplaces(
+  next: List,
+  there: List | null,
+  ark: boolean,
+): void {
   if (next.entries.length === 0) throw new Wrong("the list is empty");
   if (there?.permanent !== true) return;
   if (next.permanent !== true) {
     throw new Wrong("the list was permanent and has to stay so");
   }
+  const key = keyFor(ark);
   const kept = new Set(
     next.entries
       .filter((entry) => entry.state !== "registered")
-      .map((entry) => entry.code),
+      .map((entry) => key(entry.code)),
   );
   const lost = there.entries.find(
-    (entry) => entry.state !== "registered" && !kept.has(entry.code),
+    (entry) => entry.state !== "registered" && !kept.has(key(entry.code)),
   );
   if (lost !== undefined) {
     throw new Wrong(
